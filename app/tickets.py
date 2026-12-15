@@ -1,8 +1,9 @@
-"""C0: list API. Lesson 3 adds priority validation and filtering here."""
+"""Ticket list API: tenant scope, optional priority filter, sorting and pagination."""
 import json
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1] / "fixtures" / "tickets.json"
+PRIORITIES = ("low", "medium", "high")
 
 
 def list_tickets(params, tenant):
@@ -14,8 +15,12 @@ def list_tickets(params, tenant):
     except (ValueError, TypeError):
         return 400, {"error": {"code": "INVALID_PAGINATION"}}
     rows = [row for row in json.loads(DATA.read_text(encoding="utf-8")) if row["tenant_id"] == tenant]
+    priority = params.get("priority")
+    if priority is not None:
+        if priority not in PRIORITIES:
+            return 400, {"error": {"code": "INVALID_PRIORITY"}}
+        rows = [row for row in rows if row["priority"] == priority]
     rows.sort(key=lambda row: (-row["created_at"], row["id"]))
-    # TODO Lesson 3: validate priority, then filter BEFORE total and pagination.
     total = len(rows)
     begin = (page - 1) * page_size
     return 200, {"items": rows[begin:begin + page_size], "total": total, "page": page, "page_size": page_size}
